@@ -148,6 +148,7 @@ static inline void screen_draw(void);
 /*static*/ retro_input_state_t input_state_cb;
 /*static*/ retro_input_poll_t input_poll_cb;
 static retro_video_refresh_t video_cb;
+/*static*/ retro_set_led_state_t led_state_cb;
 /*static*/ retro_audio_sample_batch_t audio_batch_cb;
 /*static*/ retro_environment_t environ_cb;
 /*static*/ retro_mouse_t mouse =
@@ -1610,6 +1611,10 @@ void retro_init(void)
 
    environ_cb(RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS, &achievements);
 
+   struct retro_led_interface led = { NULL };
+   if (environ_cb(RETRO_ENVIRONMENT_GET_LED_INTERFACE, &led))
+      led_state_cb = led.set_led_state;
+
    if (environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_dir) && system_dir)
    {
       // if defined, use the system directory
@@ -1979,4 +1984,36 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
    (void)index;
    (void)enabled;
    (void)code;
+}
+
+//*****************************************************************************
+//*****************************************************************************
+// Extra calls for the Android app (see android/), which has its own buttons for these
+
+extern void save_disk_changes(void);
+extern void kbd_buf_feed(char *s);
+
+void retro_show_keyboard(bool show)
+{
+   ev_show_keyboard(show);
+}
+
+bool retro_is_keyboard_shown(void)
+{
+   return retro_ui_keyboard_shown();
+}
+
+// back to BASIC, without running the game again as retro_reset does
+void retro_reset_to_basic(void)
+{
+   tape_fast_reset();
+   kbd_buf_feed("");
+   emu_reset();
+   ev_set(EV_JOY);
+}
+
+// Android may end the app without calling retro_deinit
+void retro_save_disk(void)
+{
+   save_disk_changes();
 }

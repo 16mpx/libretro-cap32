@@ -61,6 +61,10 @@ extern uint32_t * temp_buffer;
 
 extern retro_mouse_t mouse;
 extern computer_cfg_t retro_computer_cfg;
+extern retro_set_led_state_t led_state_cb;
+
+// frontend led used by the disk drive (0 is usually power)
+#define LED_DRIVE 1
 
 uint32_t * keyboard_surface = NULL;
 uint32_t * keyboard_lang = NULL;
@@ -339,8 +343,16 @@ void retro_ui_toggle_status(retro_commands_ui_t status)
    BIT_TOGGLE(ui_status, status);
 }
 
+bool retro_ui_keyboard_shown(void)
+{
+   return (ui_status & INTERNAL_UI_KEYBOARD) != 0;
+}
+
 void retro_ui_set_led(bool value)
 {
+   if (led_state_cb)
+      led_state_cb(LED_DRIVE, value);
+
    retro_show_statusbar();
 
    draw_rect(

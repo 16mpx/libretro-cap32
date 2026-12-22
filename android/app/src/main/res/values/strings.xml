@@ -1,0 +1,113 @@
+<resources>
+    <string name="app_name">CPCHobby</string>
+    <string name="menu">Menu</string>
+    <string name="back">Back</string>
+    <string name="close">Close</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+
+    <string name="open_file">Open file</string>
+    <string name="open_recent">Open recent…</string>
+    <string name="recent">Recent</string>
+    <string name="search">Search</string>
+    <string name="allow_access">Allow access</string>
+    <string name="access_needed">To show your games here, the app needs access to the files on this device. Tap the button, switch on \"Allow access to manage all files\", then come back.</string>
+    <string name="nothing_here">Nothing here that can be opened</string>
+    <string name="cannot_open">This file could not be opened</string>
+
+    <string name="disks">Disks</string>
+    <string name="no_disks">No disk or tape in use</string>
+    <string name="next_disk">Next disk</string>
+    <string name="insert_other">Insert another disk…</string>
+    <string name="inserted">In the drive: %1$s</string>
+    <string name="eject">Eject</string>
+    <string name="ejected">The drive is empty</string>
+
+    <string name="machine">Machine</string>
+    <string name="states">States</string>
+    <string name="save_state">Save state</string>
+    <string name="load_state">Load state</string>
+    <string name="quick_save">Quick save</string>
+    <string name="quick_load">Quick load</string>
+    <string name="quick">Quick</string>
+    <string name="no_states">No saved states for this game yet</string>
+    <string name="delete_state_question">Delete this saved state?</string>
+    <string name="state_saved">State saved</string>
+    <string name="state_failed">That did not work</string>
+
+    <string name="reset">Reset</string>
+    <string name="restart_game">Restart the game</string>
+    <string name="reset_basic">Reset the CPC</string>
+    <string name="reset_basic_detail">Back to BASIC, with the disk still in the drive</string>
+    <string name="restart_detail">Loads it again from the start</string>
+
+    <string name="save_picture">Save a picture</string>
+    <string name="picture_saved">Saved in Pictures</string>
+    <string name="fast_forward">Fast forward</string>
+    <string name="fullscreen">Full screen</string>
+    <string name="leave_fullscreen">Leave full screen</string>
+
+    <string name="controls">Controls</string>
+    <string name="joystick">Joystick</string>
+    <string name="keyboard">Keyboard</string>
+    <string name="show_joystick">Show joystick</string>
+    <string name="hide_joystick">Hide joystick</string>
+    <string name="show_keyboard">Show keyboard</string>
+    <string name="hide_keyboard">Hide keyboard</string>
+    <string name="joystick_style">On-screen joystick style</string>
+    <string-array name="joystick_styles">
+        <item>Joystick</item>
+        <item>D-pad</item>
+    </string-array>
+    <string name="move_joystick">Move the on-screen joystick</string>
+    <string name="move_detail">Place and size, for portrait and landscape separately</string>
+    <string name="move_help">Drag the joystick and FIRE where you want them</string>
+    <string name="smaller">Smaller</string>
+    <string name="larger">Larger</string>
+    <string name="move_reset">Reset</string>
+    <string name="done">Done</string>
+    <string name="controllers">Controllers</string>
+    <string name="no_controllers">None connected. Tap to pair one in Android\'s Bluetooth settings</string>
+    <string name="controller_connected">Controller connected: %1$s</string>
+
+    <string name="settings">Settings</string>
+    <string name="tab_system">System</string>
+    <string name="needs_restart">Takes effect the next time a game or machine starts.</string>
+    <string name="crop_note">Also cuts off the outer keys of the on-screen keyboard.</string>
+    <string name="tab_display">Display</string>
+    <string name="tab_controls">Controls</string>
+    <string name="all_settings">All settings</string>
+    <string name="restore_defaults">Restore defaults</string>
+    <string name="restore_detail">For this machine only</string>
+    <string name="restore_question">Set all settings of this machine back to their defaults?</string>
+    <string name="restore">Restore</string>
+
+    <string name="filter">Picture filter</string>
+    <string name="filter_sharp">Sharp pixels</string>
+    <string name="filter_sharp_detail">Clean and even</string>
+    <string name="filter_smooth">Smooth</string>
+    <string name="filter_smooth_detail">Soft pixels</string>
+    <string name="filter_tv">TV</string>
+    <string name="filter_tv_detail">Fine scanlines</string>
+    <string name="filter_tv_lines">TV, strong lines</string>
+    <string name="filter_tv_lines_detail">Scanlines and a colour mask</string>
+    <string name="filter_tv_curved">Curved TV</string>
+    <string name="filter_tv_curved_detail">An old tube with round glass</string>
+    <string name="filter_rounded">Rounded edges</string>
+    <string name="filter_rounded_detail">Redraws the steps as curves</string>
+    <string name="filter_added">Added by you</string>
+    <string name="add_filter">Add a filter file…</string>
+    <string name="filter_note">Single .glsl files from libretro\'s glsl-shaders collection work here.</string>
+    <string name="filter_failed">This filter does not work here</string>
+    <string name="position">Picture position in portrait</string>
+    <string name="position_middle">Middle</string>
+    <string name="position_top">Top</string>
+
+    <string name="game_stopped">That game made the machine stop, so it was started again</string>
+    <string name="started_safely">The machine could not start with your settings, so it runs with the defaults</string>
+    <string name="about">About</string>
+    <string name="quit">Quit</string>
+    <string name="about_text">Emulation and on-screen keyboard by Caprice32, by Ulrich Doewich, David Colmenero and others, through its libretro version.\n\nMenu design and icons from Zedex by dimitriuz.\n\nPicture filters from libretro\'s shader collection.\n\nAmstrad has kindly given its permission for its copyrighted material to be redistributed, and keeps the copyright. BASIC is copyright Locomotive Software.\n\nThis app may not be sold.</string>
+</resources>
