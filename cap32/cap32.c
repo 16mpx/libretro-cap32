@@ -2059,18 +2059,24 @@ int attach_disk(char *arv, int drive)
    return result;
 }
 
+// writes what the CPC changed on the disk in drive A to its save file
+void save_disk_changes(void)
+{
+   if(driveA.altered)
+   {
+      if(dsk_load(diskA_name, &driveSAV, 'T') == 0)
+      {
+         dsk_diff(savdif_name, &driveA, &driveSAV);
+         dsk_eject(&driveSAV);
+      }
+   }
+}
+
 int detach_disk(int drive)
 {
    if(!drive)
    {
-      if(driveA.altered)
-      {
-         if(dsk_load(diskA_name, &driveSAV, 'T') == 0)
-         {
-            dsk_diff(savdif_name, &driveA, &driveSAV);
-            dsk_eject(&driveSAV);
-         }
-      }
+      save_disk_changes();
 
       dsk_eject(&driveA);
 

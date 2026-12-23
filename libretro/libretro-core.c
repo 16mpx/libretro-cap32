@@ -148,6 +148,7 @@ static inline void screen_draw(void);
 /*static*/ retro_input_state_t input_state_cb;
 /*static*/ retro_input_poll_t input_poll_cb;
 static retro_video_refresh_t video_cb;
+/*static*/ retro_set_led_state_t led_state_cb;
 /*static*/ retro_audio_sample_batch_t audio_batch_cb;
 /*static*/ retro_environment_t environ_cb;
 /*static*/ retro_mouse_t mouse =
@@ -1610,6 +1611,10 @@ void retro_init(void)
 
    environ_cb(RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS, &achievements);
 
+   struct retro_led_interface led = { NULL };
+   if (environ_cb(RETRO_ENVIRONMENT_GET_LED_INTERFACE, &led))
+      led_state_cb = led.set_led_state;
+
    if (environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_dir) && system_dir)
    {
       // if defined, use the system directory
@@ -1979,4 +1984,43 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
    (void)index;
    (void)enabled;
    (void)code;
+}
+
+//*****************************************************************************
+//*****************************************************************************
+// Extra calls for the Android app (see android/), which has its own buttons for these
+
+extern void save_disk_changes(void);
+extern void kbd_buf_feed(char *s);
+extern int event_call;
+
+// the app has its own keyboard: it gets the presses that would show the one drawn here
+void retro_set_keyboard_hook(void (*hook)(void))
+{
+   ev_keyboard_hook = hook;
+}
+
+// a key of the CPC, as in retro_events.h
+void retro_press_key(uint8_t cpc_key, bool down)
+{
+   // keys would mix with what an autorun is typing
+   if (down && event_call != EV_AUTO)
+      ev_press_key(cpc_key);
+   else if (!down)
+      ev_release_key(cpc_key);
+}
+
+// back to BASIC, without running the game again as retro_reset does
+void retro_reset_to_basic(void)
+{
+   tape_fast_reset();
+   kbd_buf_feed("");
+   emu_reset();
+   ev_set(EV_JOY);
+}
+
+// Android may end the app without calling retro_deinit
+void retro_save_disk(void)
+{
+   save_disk_changes();
 }

@@ -246,11 +246,30 @@ static void _draw_compose_led (unsigned char key, bool clicked)
    }
 }
 
+static unsigned char last_key = CPC_KEY_NULL;
+static unsigned char composed_key = CPC_KEY_NULL;
+
+/**
+ * keyboard_release:
+ * lets go of every key the on-screen keyboard still holds, called when it is hidden
+ **/
+void keyboard_release(void)
+{
+   if (last_key != CPC_KEY_NULL)
+      ev_release_key(last_key);
+
+   if (composed_key != CPC_KEY_NULL)
+   {
+      ev_release_key(composed_key);
+      _draw_compose_led(composed_key, false);
+   }
+
+   last_key = CPC_KEY_NULL;
+   composed_key = CPC_KEY_NULL;
+}
+
 void keyboard_mouse_click(bool clicked)
 {
-   static unsigned char last_key = CPC_KEY_NULL;
-   static unsigned char composed_key = CPC_KEY_NULL;
-
    if (clicked)
    {
       last_key = _get_key();

@@ -47,6 +47,7 @@
 #include "retro_events.h"
 #include "gfx/video.h"
 #include "retro_ui.h"
+#include "retro_keyboard.h"
 #include "lightgun/lightgun.h"
 #include "retro_gun.h"
 #include "retro_disk_control.h"
@@ -93,7 +94,7 @@ static int autorun_delay = EMULATION_INIT_AUTORUNDELAY;
 static int wait_computer = 1;
 
 int event_call = EV_JOY;
-void ev_toggle_call();
+void (*ev_keyboard_hook)(void) = NULL;
 
 t_button_cfg btnPAD[MAX_PADPLAYERS];
 
@@ -316,8 +317,10 @@ static unsigned do_action(const retro_action_t* action)
          ev_set(EV_AUTO);
          break;
       case EVENT_VKEYB:
-         ev_toggle_call();
-         retro_ui_toggle_status(UI_KEYBOARD);
+         if (ev_keyboard_hook)
+            ev_keyboard_hook();
+         else
+            ev_show_keyboard(!retro_ui_keyboard_shown());
          break;
       case EVENT_GUI:
          retro_ui_toggle_status(UI_MENU);
@@ -761,6 +764,10 @@ void ev_init(){
 
 void ev_set(int type)
 {
+   // while the on-screen keyboard is shown, the pad moves its cursor
+   if (type == EV_JOY && retro_ui_keyboard_shown())
+      type = EV_KBD;
+
    switch (type)
    {
       case EV_AUTO:
@@ -783,12 +790,28 @@ void ev_set(int type)
    event_call = type;
 }
 
-void ev_toggle_call()
+/**
+ * ev_show_keyboard:
+ * shows or hides the on-screen keyboard and gives the input to it or back to the CPC.
+ * An autorun that is still typing goes on, its end calls ev_set(EV_JOY).
+ **/
+void ev_show_keyboard(bool show)
 {
-   if (event_call == EV_JOY)
-      ev_set(EV_KBD);
-   else
-      ev_set(EV_JOY);
+   if (show == retro_ui_keyboard_shown())
+      return;
+
+   if (!show)
+      keyboard_release();
+
+   retro_ui_set_status(UI_KEYBOARD, show);
+
+   if (event_call == EV_AUTO)
+      return;
+
+   // nothing may stay pressed, its release would go to the other side
+   memset(keyboard_matrix, 0xff, sizeof(keyboard_matrix));
+   memset(last_input, 0, sizeof(last_input));
+   ev_set(EV_JOY);
 }
 
 void ev_combo_set(unsigned btn)

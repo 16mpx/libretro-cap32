@@ -47,5 +47,6 @@
 
 void keyboard_init();
 void keyboard_mouse_click(bool clicked);
+void keyboard_release(void);
 
 #endif
