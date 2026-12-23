@@ -94,6 +94,7 @@ static int autorun_delay = EMULATION_INIT_AUTORUNDELAY;
 static int wait_computer = 1;
 
 int event_call = EV_JOY;
+void (*ev_keyboard_hook)(void) = NULL;
 
 t_button_cfg btnPAD[MAX_PADPLAYERS];
 
@@ -316,7 +317,10 @@ static unsigned do_action(const retro_action_t* action)
          ev_set(EV_AUTO);
          break;
       case EVENT_VKEYB:
-         ev_show_keyboard(!retro_ui_keyboard_shown());
+         if (ev_keyboard_hook)
+            ev_keyboard_hook();
+         else
+            ev_show_keyboard(!retro_ui_keyboard_shown());
          break;
       case EVENT_GUI:
          retro_ui_toggle_status(UI_MENU);

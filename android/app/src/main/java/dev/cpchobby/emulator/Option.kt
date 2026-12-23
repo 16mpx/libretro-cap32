@@ -31,18 +31,24 @@ class Option(record: String) {
         private const val SEPARATOR = '\u001f'
 
         private const val MODEL = "cap32_model"
+        const val LANGUAGE = "cap32_lang_layout"
         private const val COLOURS = "cap32_gfx_colors"
 
-        /** Handled by the app itself, or, for the light guns, not supported by it. */
-        private fun hidden(key: String) = key == MODEL || key == COLOURS || "lightgun" in key
+        /** Handled by the app itself, or for the core's own keyboard, or, for the light guns, not supported by the app. */
+        private fun hidden(key: String) =
+            key == MODEL || key == COLOURS || key == "cap32_keyboard_transparency" || "lightgun" in key
 
         /** The core reads these only when it starts. */
-        fun needsRestart(key: String) = key == "cap32_scr_crop" || key == "cap32_keyboard_transparency"
+        fun needsRestart(key: String) = key == "cap32_scr_crop"
 
         fun all() = Host.options().map { Option(it) }.filterNot { hidden(it.key) }
 
         private fun prefs(context: Context, machine: Machine) =
             context.getSharedPreferences("options_${machine.name}", Context.MODE_PRIVATE)
+
+        /** The language of the machine's keys, also before the core has started. */
+        fun language(context: Context, machine: Machine) = prefs(context, machine).getString(LANGUAGE, null)
+            .let { chosen -> CpcKeys.Language.entries.find { it.option == chosen } ?: CpcKeys.Language.ENGLISH }
 
         /** Before the core starts: its model, and with [saved] the settings made for it. */
         fun prepare(context: Context, machine: Machine, saved: Boolean) {

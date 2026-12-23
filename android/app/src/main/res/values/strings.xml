@@ -61,6 +61,15 @@
         <item>Joystick</item>
         <item>D-pad</item>
     </string-array>
+    <string name="keyboard_look">On-screen keyboard look</string>
+    <string name="look_match">Match the machine</string>
+    <string name="look_match_detail">Colours for the CPC 464, greys for the others</string>
+    <string name="look_464">CPC 464 colours</string>
+    <string name="look_464_detail">Red, green and blue keys</string>
+    <string name="look_6128">CPC 6128 greys</string>
+    <string name="look_6128_detail">Light keys on a dark case</string>
+    <string name="look_built_in">Built-in keyboard</string>
+    <string name="look_built_in_detail">The one known from RetroArch</string>
     <string name="move_joystick">Move the on-screen joystick</string>
     <string name="move_detail">Place and size, for portrait and landscape separately</string>
     <string name="move_help">Drag the joystick and FIRE where you want them</string>
@@ -75,7 +84,6 @@
     <string name="settings">Settings</string>
     <string name="tab_system">System</string>
     <string name="needs_restart">Takes effect the next time a game or machine starts.</string>
-    <string name="crop_note">Also cuts off the outer keys of the on-screen keyboard.</string>
     <string name="tab_display">Display</string>
     <string name="tab_controls">Controls</string>
     <string name="all_settings">All settings</string>
@@ -109,5 +117,5 @@
     <string name="started_safely">The machine could not start with your settings, so it runs with the defaults</string>
     <string name="about">About</string>
     <string name="quit">Quit</string>
-    <string name="about_text">Emulation and on-screen keyboard by Caprice32, by Ulrich Doewich, David Colmenero and others, through its libretro version.\n\nMenu design and icons from Zedex by dimitriuz.\n\nPicture filters from libretro\'s shader collection.\n\nAmstrad has kindly given its permission for its copyrighted material to be redistributed, and keeps the copyright. BASIC is copyright Locomotive Software.\n\nThis app may not be sold.</string>
+    <string name="about_text">Emulation and built-in keyboard look by Caprice32, by Ulrich Doewich, David Colmenero and others, through its libretro version.\n\nMenu design and icons from Zedex by dimitriuz.\n\nPicture filters from libretro\'s shader collection.\n\nAmstrad has kindly given its permission for its copyrighted material to be redistributed, and keeps the copyright. BASIC is copyright Locomotive Software.\n\nThis app may not be sold.</string>
 </resources>

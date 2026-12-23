@@ -112,7 +112,6 @@ class SettingsScreen(private val activity: Activity, private val machine: Machin
         if (option.isSwitch) {
             val on = option.current == "enabled"
             val notes = listOfNotNull(option.info.ifEmpty { null },
-                if (option.key == "cap32_scr_crop") activity.getString(R.string.crop_note) else null,
                 if (Option.needsRestart(option.key)) activity.getString(R.string.needs_restart) else null)
             row(option.title, notes.joinToString(" ").ifEmpty { null }, on) { set(if (on) "disabled" else "enabled") }
         } else row(option.title, option.currentLabel) {

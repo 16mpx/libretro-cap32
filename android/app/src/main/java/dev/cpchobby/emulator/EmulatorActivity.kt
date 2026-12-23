@@ -41,6 +41,10 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var bar: LinearLayout
     private lateinit var icons: LinearLayout
     private lateinit var corner: LinearLayout
+    private lateinit var leaveFullscreen: ImageButton
+    private lateinit var column: LinearLayout
+    private lateinit var keyboard: KeyboardView
+    private var keyboardLanguage = CpcKeys.Language.ENGLISH
     private lateinit var joystick: JoystickView
     private lateinit var overlays: FrameLayout
     private lateinit var drawer: MenuDrawer
@@ -67,7 +71,6 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     private var fullscreen = false
     private var lightOn = false
     private var fast = false
-    /** The core draws its keyboard into the picture; a controller can show and hide it as well. */
     private var keyboardShown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -106,12 +109,10 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
                     lightOn = !lightOn
                     diskButton.setImageDrawable(Ui.icon(this@EmulatorActivity, R.drawable.ic_disk,
                         if (lightOn) Ui.ACTIVE else Ui.TEXT))
+                    keyboard.light = lightOn
                 }
                 if (Host.isFastForward() != fast) showSpeed()  // the core speeds up tapes by itself
-                if (Host.keyboardShown() != keyboardShown) {
-                    keyboardShown = !keyboardShown
-                    arrange()
-                }
+                if (Host.takeKeyboardWish()) showKeyboard(!keyboardShown)
                 screen.postDelayed(this, 200)
             }
         })
@@ -124,7 +125,6 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     private fun buildViews() {
         val surface = SurfaceView(this)
         surface.holder.addCallback(this)
-        surface.setOnTouchListener(::touchPicture)
         screen = AspectLayout(this).apply { addView(surface) }
         joystick = JoystickView(this)
         drawer = MenuDrawer(this).apply { onChanged = { updatePause() } }
@@ -158,10 +158,10 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
             background = GradientDrawable().apply { setColor(Ui.SCRIM); cornerRadius = dp(22).toFloat() }
             swapButtons += addIcon(R.drawable.ic_swap, R.string.next_disk) { nextDisk() }
             addIcon(R.drawable.ic_keyboard, R.string.keyboard) { showKeyboard(!keyboardShown) }
-            addIcon(R.drawable.ic_fullscreen_exit, R.string.leave_fullscreen) { setFullscreen(false) }
+            leaveFullscreen = addIcon(R.drawable.ic_fullscreen_exit, R.string.leave_fullscreen) { setFullscreen(false) }
             addIcon(R.drawable.ic_menu, R.string.menu) { drawer.show("", rootPage) }
         }
-        val column = LinearLayout(this).apply {
+        column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(bar)
             addView(FrameLayout(context).apply {
@@ -182,7 +182,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
                 insets
             }
         })
-        arrange()
+        createKeyboard()
 
         // Only available once the content view is set
         window.insetsController?.apply {
@@ -213,36 +213,23 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
 
     private fun showKeyboard(value: Boolean) {
         keyboardShown = value
-        Host.showKeyboard(value)
         arrange()
     }
 
-    /** The finger that is on the core's keyboard. It knows only one, so a new finger takes over from the last. */
-    private var finger = -1
+    private val keyboardLook get() =
+        KeyboardLook.entries.find { it.name == settings.getString(KEYBOARD_LOOK, null) } ?: KeyboardLook.MATCH
 
-    private fun touchPicture(view: View, event: MotionEvent): Boolean {
-        fun send(index: Int, down: Boolean) = Host.touch(event.getX(index) / view.width, event.getY(index) / view.height, down)
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                if (!keyboardShown) return false
-                val before = event.findPointerIndex(finger)
-                if (before >= 0) send(before, false)
-                finger = event.getPointerId(event.actionIndex)
-                send(event.actionIndex, true)
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(event.actionIndex) == finger) {
-                finger = -1
-                send(event.actionIndex, false)
-            }
-            MotionEvent.ACTION_CANCEL -> releaseTouch()
+    /** The keyboard goes below the picture, in the chosen look and with the legends of the machine's language. */
+    private fun createKeyboard() {
+        if (::keyboard.isInitialized) {
+            keyboard.releaseAll()
+            column.removeView(keyboard)
         }
-        return true
-    }
-
-    private fun releaseTouch() {
-        if (finger < 0) return
-        finger = -1
-        Host.touch(0f, 0f, false)
+        keyboardLanguage = Option.language(this, machine)
+        keyboard = keyboardLook.create(this, machine, keyboardLanguage)
+        keyboard.light = lightOn
+        column.addView(keyboard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        arrange()
     }
 
     private fun showSpeed() {
@@ -259,8 +246,10 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     private fun arrange() {
         fun View.showIf(value: Boolean) { visibility = if (value) View.VISIBLE else View.GONE }
         joystick.release()
-        releaseTouch()
-        bar.showIf(!fullscreen)
+        keyboard.releaseAll()
+        // On a low screen with the keyboard, the picture needs the room of the icon bar
+        val low = keyboardShown && resources.configuration.screenHeightDp < 600
+        bar.showIf(!fullscreen && !low)
         val narrow = resources.configuration.screenWidthDp < 600
         bar.orientation = if (narrow) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         title?.run {
@@ -272,8 +261,10 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         for (i in 0 until icons.childCount) icons.getChildAt(i).run {
             layoutParams = if (narrow) LinearLayout.LayoutParams(0, dp(44), 1f) else LinearLayout.LayoutParams(dp(46), dp(44))
         }
-        corner.showIf(fullscreen)
-        joystick.showIf(shown(JOYSTICK) && !keyboardShown)  // it would lie over the keys
+        corner.showIf(fullscreen || low)
+        leaveFullscreen.showIf(fullscreen)
+        keyboard.showIf(keyboardShown)
+        joystick.showIf(shown(JOYSTICK) && !keyboardShown)  // what is left of the screen is too small for both
         screen.atTop = settings.getBoolean(PICTURE_TOP, false) &&
             resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
         swapButtons.forEach { it.showIf(images.size > 1) }
@@ -301,6 +292,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         }
         overlays.removeAllViews()
         overlay = null
+        if (Option.language(this, machine) != keyboardLanguage) createKeyboard()
         updatePause()
     }
 
@@ -308,7 +300,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
 
     private fun updatePause() {
         if (menuOpen) {
-            releaseTouch()
+            keyboard.releaseAll()
             joystick.release()
         }
         Host.setPaused(!inFront || menuOpen)
@@ -400,11 +392,20 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         }
         submenu(getString(R.string.joystick_style), R.drawable.ic_controls, page = stylePage)
         item(getString(R.string.move_joystick) + "…", R.drawable.ic_joystick) { moveJoystick() }
+        submenu(getString(R.string.keyboard_look), R.drawable.ic_keyboard, page = lookPage)
     }
 
     private val stylePage: Page = {
         for (style in JoystickView.Style.entries) choice(styleName(style), style == joystick.style) {
             joystick.style = style
+            refreshSettings()
+        }
+    }
+
+    private val lookPage: Page = {
+        for (look in KeyboardLook.entries) choice(getString(look.title), look == keyboardLook, getString(look.detail)) {
+            settings.edit().putString(KEYBOARD_LOOK, look.name).apply()
+            createKeyboard()
             refreshSettings()
         }
     }
@@ -473,6 +474,9 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
             ExtraSetting(null, SettingsScreen.Tab.CONTROLS, getString(R.string.move_joystick), {
                 getString(R.string.move_detail)
             }) { moveJoystick() },
+            ExtraSetting(null, SettingsScreen.Tab.CONTROLS, getString(R.string.keyboard_look), {
+                getString(keyboardLook.title)
+            }) { drawer.show(getString(R.string.keyboard_look), lookPage) },
         )
         open(SettingsScreen(this, machine, extras, ::closeOverlay))
     }
@@ -580,7 +584,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onPause() {
         inFront = false
-        releaseTouch()
+        keyboard.releaseAll()
         joystick.release()
         updatePause()
         Host.saveDisk()  // Android may end the app from here on
@@ -645,5 +649,6 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         private const val PICTURE_TOP = "picture_top"
         private const val RECENTS = "recents"
         private const val JOYSTICK = "show_joystick"
+        private const val KEYBOARD_LOOK = "keyboard_look"
     }
 }

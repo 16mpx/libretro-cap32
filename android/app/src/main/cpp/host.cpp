@@ -1,4 +1,4 @@
-// Runs the CPC core: video to a Surface, sound to AAudio, keys and touches from the UI.
+// Runs the CPC core: video to a Surface, sound to AAudio, keys from the UI.
 // A process hosts the core once in its life, because the core keeps global state.
 #include <aaudio/AAudio.h>
 #include <android/log.h>
@@ -28,6 +28,7 @@
 namespace {
 
 constexpr int KEY_HOLD_FRAMES = 3;  // the emulated machine needs time to see each key change
+constexpr int MODIFIER_FRAMES = 2;  // and has to see SHIFT and CONTROL change before the next key
 
 struct Core {
     decltype(&retro_init) init;
@@ -44,8 +45,8 @@ struct Core {
     decltype(&retro_set_input_poll) set_poll;
     decltype(&retro_set_input_state) set_state;
     decltype(&retro_set_controller_port_device) set_controller;
-    void (*show_keyboard)(bool show);
-    bool (*is_keyboard_shown)();
+    void (*set_keyboard_hook)(void (*hook)());
+    void (*press_key)(uint8_t cpc_key, bool down);
     void (*reset_to_basic)();
     void (*save_disk)();
     decltype(&retro_serialize_size) state_size;
@@ -53,11 +54,12 @@ struct Core {
     decltype(&retro_unserialize) load_state;
 } core;
 
+constexpr unsigned CPC_KEYS = 0x1000;  // codes from here on are keys of the CPC, the others are libretro's
+constexpr unsigned CPC_SHIFT = CPC_KEYS + 0x25, CPC_CONTROL = CPC_KEYS + 0x27;
 struct KeyEvent { unsigned code; bool down; };
-struct Touch { int16_t x, y; bool down; };  // in libretro's pointer coordinates
 
 std::thread emu;
-std::atomic<bool> running{false}, paused{false}, fast_forward{false}, keyboard_shown{false};
+std::atomic<bool> running{false}, paused{false}, fast_forward{false}, keyboard_wanted{false};
 std::atomic<float> fast_ratio{0};  // how many times the real speed, 0 for as fast as it goes
 struct Pad {
     std::atomic<unsigned> buttons{0};
@@ -75,12 +77,10 @@ int last_w = 0, last_h = 0;
 std::chrono::steady_clock::time_point last_drawn;
 std::atomic<bool> drive_light{false};
 
-std::mutex key_mutex;  // guards the queues
+std::mutex key_mutex;  // guards the queue
 std::deque<KeyEvent> key_queue;
-std::deque<Touch> touch_queue;
-Touch touch{};
-long touch_changed_at = 0;
 std::unordered_map<unsigned, long> key_changed_at;
+long modifier_changed_at = -MODIFIER_FRAMES;
 retro_keyboard_event_t key_callback = nullptr;
 bool key_state[RETROK_LAST];
 
@@ -269,21 +269,19 @@ void input_poll() {
         KeyEvent e = key_queue.front();
         auto last = key_changed_at.find(e.code);
         if (last != key_changed_at.end() && frames - last->second < KEY_HOLD_FRAMES) break;
+        bool modifier = e.code == CPC_SHIFT || e.code == CPC_CONTROL;
+        if (e.code >= CPC_KEYS && e.down && !modifier && frames - modifier_changed_at < MODIFIER_FRAMES) break;
         key_queue.pop_front();
+        if (e.code >= CPC_KEYS) {
+            if (modifier) modifier_changed_at = frames;
+            key_changed_at[e.code] = frames;
+            core.press_key(uint8_t(e.code - CPC_KEYS), e.down);
+            continue;
+        }
         if (key_state[e.code] == e.down) continue;
         key_state[e.code] = e.down;
         key_changed_at[e.code] = frames;
         if (key_callback) key_callback(e.down, e.code, 0, 0);
-    }
-    // The core's keyboard has one pointer, and needs to see each press and each release for a while
-    while (!touch_queue.empty()) {
-        Touch t = touch_queue.front();
-        if (t.down != touch.down) {
-            if (frames - touch_changed_at < KEY_HOLD_FRAMES) break;
-            touch_changed_at = frames;
-        }
-        touch_queue.pop_front();
-        touch = t;
     }
 }
 
@@ -297,10 +295,6 @@ int16_t input_state(unsigned port, unsigned device, unsigned index, unsigned id)
             return id < 16 && (pads[port].buttons >> id & 1);
         case RETRO_DEVICE_ANALOG:
             return port < 2 && index < 2 && id < 2 ? int16_t(pads[port].stick[index * 2 + id]) : 0;
-        case RETRO_DEVICE_POINTER:
-            if (port || index) return 0;
-            return id == RETRO_DEVICE_ID_POINTER_X ? touch.x : id == RETRO_DEVICE_ID_POINTER_Y ? touch.y :
-                id == RETRO_DEVICE_ID_POINTER_PRESSED && touch.down;
         default:
             return 0;
     }
@@ -387,6 +381,7 @@ void emu_loop() {
     core.set_poll(input_poll);
     core.set_state(input_state);
     core.init();
+    core.set_keyboard_hook([] { keyboard_wanted = true; });
     retro_game_info game{};
     game.path = content_path.c_str();
     if (!core.load_game(content_path.empty() ? nullptr : &game)) {
@@ -436,7 +431,6 @@ void emu_loop() {
         audio_frame.clear();
         core.run();
         frames++;
-        keyboard_shown = core.is_keyboard_shown();  // a controller can show and hide it too
         next += frame_time;
         float ratio = fast_ratio;
         if (fast_forward && ratio > 0) {
@@ -487,8 +481,8 @@ JNI(jboolean, start)(JNIEnv *env, jobject, jstring library, jstring system, jstr
               load(lib, core.set_poll, "retro_set_input_poll") &&
               load(lib, core.set_state, "retro_set_input_state") &&
               load(lib, core.set_controller, "retro_set_controller_port_device") &&
-              load(lib, core.show_keyboard, "retro_show_keyboard") &&
-              load(lib, core.is_keyboard_shown, "retro_is_keyboard_shown") &&
+              load(lib, core.set_keyboard_hook, "retro_set_keyboard_hook") &&
+              load(lib, core.press_key, "retro_press_key") &&
               load(lib, core.reset_to_basic, "retro_reset_to_basic") &&
               load(lib, core.save_disk, "retro_save_disk") &&
               load(lib, core.state_size, "retro_serialize_size") &&
@@ -550,23 +544,14 @@ JNI(void, reset)(JNIEnv *, jobject) { post([] { core.reset(); }); }
 
 JNI(void, resetToBasic)(JNIEnv *, jobject) { post([] { core.reset_to_basic(); }); }
 
-JNI(void, showKeyboard)(JNIEnv *, jobject, jboolean value) {
-    post([show = bool(value)] {
-        core.show_keyboard(show);
-        keyboard_shown = show;
-    });
-}
-JNI(jboolean, keyboardShown)(JNIEnv *, jobject) { return keyboard_shown; }
-
-// A finger on the picture, with x and y from 0 to 1.
-JNI(void, touch)(JNIEnv *, jobject, jfloat x, jfloat y, jboolean down) {
-    auto place = [](float v) {
-        int at = int((v < 0 ? 0 : v > 1 ? 1 : v) * 65534) - 32767;
-        return int16_t(at ? at : 1);  // the core takes 0 for no pointer
-    };
+// A key of the CPC: its line in the keyboard matrix times 16, plus its bit.
+JNI(void, cpcKey)(JNIEnv *, jobject, jint code, jboolean down) {
     std::lock_guard<std::mutex> lock(key_mutex);
-    touch_queue.push_back({place(x), place(y), bool(down)});
+    key_queue.push_back({CPC_KEYS + (unsigned(code) & 0xff), bool(down)});
 }
+
+// Whether a controller asked to show or hide the keyboard since the last call.
+JNI(jboolean, takeKeyboardWish)(JNIEnv *, jobject) { return keyboard_wanted.exchange(false); }
 
 // Writes what a game saved on its disk, which the core otherwise does when the disk comes out.
 JNI(void, saveDisk)(JNIEnv *, jobject) { ask([] { core.save_disk(); return true; }); }

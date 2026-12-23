@@ -19,11 +19,10 @@ object Host {
     external fun reset()
     /** Starts the machine again without the game. */
     external fun resetToBasic()
-    /** The core's own keyboard, which it draws in the lower part of the picture. */
-    external fun showKeyboard(value: Boolean)
-    external fun keyboardShown(): Boolean
-    /** A finger on the picture, for that keyboard. [x] and [y] go from 0 to 1. */
-    external fun touch(x: Float, y: Float, down: Boolean)
+    /** A key of the CPC, with a code from [CpcKeys]. */
+    external fun cpcKey(code: Int, down: Boolean)
+    /** Whether a controller asked to show or hide the keyboard since the last call. */
+    external fun takeKeyboardWish(): Boolean
     /** Writes what a game saved on its disk to the app's files. */
     external fun saveDisk()
     /** [player] is 0 or 1, [buttons] is a bit mask of [Pad] values, the sticks go from -32767 to 32767. */

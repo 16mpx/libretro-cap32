@@ -1,6 +1,6 @@
 # Third-party work in the Android app
 
-- The emulation, and the on-screen keyboard, are the Caprice32 core in this repository. Its emulation code is
+- The emulation, and the pictures of the built-in keyboard look, are the Caprice32 core in this repository. Its emulation code is
   under the GNU General Public License version 2 or later, but its libretro files (`libretro/`,
   `cap32/lightgun/`) say that redistributions "may not be sold, nor may they be used in a commercial product
   or activity". **So this app may not be sold**, and its source has to be offered with it.

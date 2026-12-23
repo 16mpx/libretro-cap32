@@ -1992,15 +1992,22 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code)
 
 extern void save_disk_changes(void);
 extern void kbd_buf_feed(char *s);
+extern int event_call;
 
-void retro_show_keyboard(bool show)
+// the app has its own keyboard: it gets the presses that would show the one drawn here
+void retro_set_keyboard_hook(void (*hook)(void))
 {
-   ev_show_keyboard(show);
+   ev_keyboard_hook = hook;
 }
 
-bool retro_is_keyboard_shown(void)
+// a key of the CPC, as in retro_events.h
+void retro_press_key(uint8_t cpc_key, bool down)
 {
-   return retro_ui_keyboard_shown();
+   // keys would mix with what an autorun is typing
+   if (down && event_call != EV_AUTO)
+      ev_press_key(cpc_key);
+   else if (!down)
+      ev_release_key(cpc_key);
 }
 
 // back to BASIC, without running the game again as retro_reset does
