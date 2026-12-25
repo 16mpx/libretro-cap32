@@ -52,6 +52,8 @@ struct Core {
     decltype(&retro_serialize_size) state_size;
     decltype(&retro_serialize) save_state;
     decltype(&retro_unserialize) load_state;
+    decltype(&retro_get_memory_data) memory;
+    decltype(&retro_get_memory_size) memory_size;
 } core;
 
 constexpr unsigned CPC_KEYS = 0x1000;  // codes from here on are keys of the CPC, the others are libretro's
@@ -107,6 +109,7 @@ std::string message;  // latest message from the core, guarded by option_mutex
 
 std::mutex task_mutex;
 std::deque<std::function<void()>> tasks;  // run between frames
+std::vector<std::pair<unsigned, uint8_t>> held;  // bytes of the memory that are set before every frame
 std::vector<int16_t> audio_frame;
 AAudioStream *audio = nullptr;
 int audio_rate = 0;
@@ -327,6 +330,13 @@ void post(std::function<void()> task) {
     pause_cv.notify_all();
 }
 
+// Writes bytes into the CPC's memory: its 64 KB, then those of the extra banks.
+void write_memory(const std::vector<std::pair<unsigned, uint8_t>> &bytes) {
+    auto *ram = static_cast<uint8_t *>(core.memory(RETRO_MEMORY_SYSTEM_RAM));
+    size_t size = ram ? core.memory_size(RETRO_MEMORY_SYSTEM_RAM) : 0;
+    for (const auto &b : bytes) if (b.first < size) ram[b.first] = b.second;
+}
+
 // Runs a task between frames and waits for its answer.
 bool ask(std::function<bool()> task) {
     if (!running) return false;
@@ -428,6 +438,7 @@ void emu_loop() {
             open_audio();
         }
         run_tasks();
+        write_memory(held);
         audio_frame.clear();
         core.run();
         frames++;
@@ -487,7 +498,9 @@ JNI(jboolean, start)(JNIEnv *env, jobject, jstring library, jstring system, jstr
               load(lib, core.save_disk, "retro_save_disk") &&
               load(lib, core.state_size, "retro_serialize_size") &&
               load(lib, core.save_state, "retro_serialize") &&
-              load(lib, core.load_state, "retro_unserialize");
+              load(lib, core.load_state, "retro_unserialize") &&
+              load(lib, core.memory, "retro_get_memory_data") &&
+              load(lib, core.memory_size, "retro_get_memory_size");
     if (!ok) return false;
     system_dir = str(env, system);
     save_dir = str(env, save);
@@ -671,6 +684,36 @@ JNI(jstring, insertedImage)(JNIEnv *env, jobject) {
         return true;
     });
     return path->empty() ? nullptr : env->NewStringUTF(path->c_str());
+}
+
+// A copy of the CPC's memory: its 64 KB, then those of the extra banks.
+JNI(jbyteArray, memory)(JNIEnv *env, jobject) {
+    auto copy = std::make_shared<std::vector<jbyte>>();
+    bool ok = ask([copy] {
+        auto *ram = static_cast<jbyte *>(core.memory(RETRO_MEMORY_SYSTEM_RAM));
+        if (ram) copy->assign(ram, ram + core.memory_size(RETRO_MEMORY_SYSTEM_RAM));
+        return !copy->empty();
+    });
+    if (!ok) return nullptr;
+    jbyteArray array = env->NewByteArray(jsize(copy->size()));
+    if (array) env->SetByteArrayRegion(array, 0, jsize(copy->size()), copy->data());
+    return array;
+}
+
+std::vector<std::pair<unsigned, uint8_t>> pairs(JNIEnv *env, jintArray array) {
+    std::vector<jint> flat(env->GetArrayLength(array));
+    env->GetIntArrayRegion(array, 0, jsize(flat.size()), flat.data());
+    std::vector<std::pair<unsigned, uint8_t>> out;
+    for (size_t i = 0; i + 1 < flat.size(); i += 2) out.emplace_back(unsigned(flat[i]), uint8_t(flat[i + 1]));
+    return out;
+}
+
+JNI(jboolean, poke)(JNIEnv *env, jobject, jintArray bytes) {
+    return ask([list = pairs(env, bytes)] { write_memory(list); return true; });
+}
+
+JNI(jboolean, hold)(JNIEnv *env, jobject, jintArray bytes) {
+    return ask([list = pairs(env, bytes)] { held = list; write_memory(held); return true; });
 }
 
 JNI(jboolean, driveLight)(JNIEnv *, jobject) { return drive_light; }

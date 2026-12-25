@@ -2,3 +2,5 @@
 build/
 .cxx/
 local.properties
+# See tools/build-pokes.py
+app/src/main/assets/pokes.txt

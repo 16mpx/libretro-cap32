@@ -1,11 +1,16 @@
 package dev.cpchobby.emulator
 
 import android.content.Context
+import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -77,6 +82,7 @@ class MenuDrawer(context: Context) : FrameLayout(context) {
     fun close() {
         if (!isOpen) return
         isOpen = false
+        hideTyping()
         trail.clear()
         scrim.animate().alpha(0f).duration = SLIDE_MS
         sheet.animate().translationX(sheet.width.toFloat()).setDuration(SLIDE_MS)
@@ -86,6 +92,7 @@ class MenuDrawer(context: Context) : FrameLayout(context) {
 
     private fun build(direction: Int) {
         val focused = findFocus() != null || direction == 0
+        if (findFocus() is EditText) hideTyping()
         items.removeAllViews()
         val step = trail.last()
         scrim.setBackgroundColor(if (step.dim) Ui.SCRIM else 0)
@@ -99,6 +106,11 @@ class MenuDrawer(context: Context) : FrameLayout(context) {
             items.animate().translationX(0f).alpha(1f).duration = 140
         }
         if (focused && !isInTouchMode) items.requestFocus()
+    }
+
+    private fun hideTyping() {
+        context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+        findFocus()?.clearFocus()
     }
 
     // What a page is made of
@@ -132,6 +144,38 @@ class MenuDrawer(context: Context) : FrameLayout(context) {
     /** Leads to another page. */
     fun submenu(title: String, icon: Int, detail: String? = null, page: Page) =
         row(title, icon, detail, leadsOn = true) { show(title.removeSuffix("…"), page) }
+
+    /** Does something and leaves the menu as it is. */
+    fun button(title: String, icon: Int, action: () -> Unit) = row(title, icon, action = action)
+
+    /** A line to type in. The keyboard's own button does [done]. With [ready] the keyboard comes up by itself. */
+    fun field(hint: String, text: String = "", numeric: Boolean = false, ready: Boolean = false, done: (() -> Unit)? = null) =
+        EditText(context).apply {
+            this.hint = hint
+            contentDescription = hint
+            setHintTextColor(Ui.SECTION)
+            setTextColor(Ui.TEXT)
+            textSize = 16f
+            inputType = if (numeric) InputType.TYPE_CLASS_NUMBER
+                else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or
+                if (done != null) EditorInfo.IME_ACTION_DONE else EditorInfo.IME_ACTION_NEXT
+            setText(text)
+            setSelectAllOnFocus(true)
+            setBackgroundColor(Ui.FIELD)
+            setPadding(unit * 2, unit * 3 / 2, unit * 2, unit * 3 / 2)
+            if (done != null) setOnEditorActionListener { _, _, event ->
+                // A real Enter key arrives here twice, pressed and released
+                if (event == null || event.action == KeyEvent.ACTION_DOWN) done()
+                true
+            }
+            items.addView(this, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+                .apply { setMargins(unit * 3, unit / 2, unit * 3, unit / 2) })
+            if (ready) post {
+                requestFocus()
+                context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0)
+            }
+        }
 
     /** One of a set, ticked when it is the current one. With [stay] the page stays open to try another. */
     fun choice(title: String, chosen: Boolean, detail: String? = null, remove: (() -> Unit)? = null, stay: Boolean = false,
