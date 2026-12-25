@@ -37,6 +37,12 @@ object Host {
     external fun insertImage(path: String): Boolean
     external fun insertedImage(): String?
     external fun eject(): Boolean
+    /** A copy of the CPC's memory: its 64 KB, then those of the extra banks. */
+    external fun memory(): ByteArray?
+    /** Writes into the memory. [bytes] are pairs of an address and a value. */
+    external fun poke(bytes: IntArray): Boolean
+    /** Writes these before every frame from now on, instead of those of the last call. */
+    external fun hold(bytes: IntArray): Boolean
     external fun driveLight(): Boolean
     /** The latest picture as width, height and ARGB pixels. */
     external fun picture(): IntArray?

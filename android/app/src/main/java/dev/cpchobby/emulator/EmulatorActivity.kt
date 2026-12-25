@@ -57,6 +57,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var states: States
     private lateinit var content: Content
     private lateinit var filters: Filters
+    private lateinit var cheats: CheatPages
     private val settings by lazy { getSharedPreferences("app", MODE_PRIVATE) }
 
     /** The game that was started, if any. */
@@ -90,6 +91,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         buildViews()
+        cheats = CheatPages(this, drawer, ::toast) { game?.let { Files.stem(it.name) } }
 
         if (!Host.isRunning()) {
             Option.prepare(this, machine, saved = !intent.getBooleanExtra(SAFE, false))
@@ -324,6 +326,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         submenu(getString(R.string.disks) + "…", R.drawable.ic_disk, inserted?.takeIf { swappable(it) }?.name, disksPage)
         submenu(getString(R.string.machine) + "…", R.drawable.ic_chip, "${machine.title}, ${machine.detail}", machinePage)
         submenu(getString(R.string.states) + "…", R.drawable.ic_bookmark, page = statesPage)
+        submenu(getString(R.string.pokes) + "…", R.drawable.ic_poke, page = cheats.page)
         submenu(getString(R.string.reset) + "…", R.drawable.ic_reset, page = resetPage)
         item(getString(R.string.save_picture), R.drawable.ic_camera) { savePicture() }
         rule()
@@ -368,19 +371,26 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         item(getString(R.string.load_state) + "…", R.drawable.ic_load) {
             open(StatesScreen(this@EmulatorActivity, states, ::closeOverlay) { state ->
                 closeOverlay()
+                cheats.release()
                 loaded(Host.loadState(state.path))
             })
         }
         rule()
         item(getString(R.string.quick_save), R.drawable.ic_save) { save(true) }
-        if (states.hasQuick) item(getString(R.string.quick_load), R.drawable.ic_load) { loaded(states.loadQuick()) }
+        if (states.hasQuick) item(getString(R.string.quick_load), R.drawable.ic_load) {
+            cheats.release()
+            loaded(states.loadQuick())
+        }
     }
 
     private val resetPage: Page = {
         if (game != null) item(getString(R.string.restart_game), R.drawable.ic_reset, getString(R.string.restart_detail)) {
             relaunch(Intent().putExtras(intent).apply { removeExtra(PROBLEM); removeExtra(SAFE) })
         }
-        item(getString(R.string.reset_basic), R.drawable.ic_reset, getString(R.string.reset_basic_detail)) { Host.resetToBasic() }
+        item(getString(R.string.reset_basic), R.drawable.ic_reset, getString(R.string.reset_basic_detail)) {
+            cheats.release()
+            Host.resetToBasic()
+        }
     }
 
     private val controlsPage: Page = {
